@@ -1,0 +1,6 @@
+{
+  "name": "MultiPost",
+  "description": "Production-ready social media content management app to create once and publish across all major platforms.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
