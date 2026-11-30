@@ -1,10 +1,10 @@
+
 package com.example.ui.screens.auth
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -37,8 +37,8 @@ fun AuthScreen(
     var isForgotPasswordMode by remember { mutableStateOf(false) }
 
     var name by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("alex@multipost.app") }
-    var password by remember { mutableStateOf("••••••••") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -56,17 +56,26 @@ fun AuthScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // App Logo & Brand Header
+
+            // Logo
             Box(
                 modifier = Modifier
                     .size(56.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(
                         Brush.linearGradient(
-                            listOf(Color(0xFF4F46E5), Color(0xFF6366F1), Color(0xFFA855F7))
+                            listOf(
+                                Color(0xFF4F46E5),
+                                Color(0xFF6366F1),
+                                Color(0xFFA855F7)
+                            )
                         )
                     )
-                    .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(16.dp)),
+                    .border(
+                        1.dp,
+                        Color.White.copy(alpha = 0.2f),
+                        RoundedCornerShape(16.dp)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -86,15 +95,17 @@ fun AuthScreen(
             )
 
             Text(
-                text = if (isForgotPasswordMode) "Reset your password"
-                else if (isRegisterMode) "Create your creator account"
-                else "Sign in to manage all your platforms",
+                text = if (isForgotPasswordMode)
+                    "Reset your password"
+                else if (isRegisterMode)
+                    "Create your creator account"
+                else
+                    "Sign in to manage all your platforms",
                 color = TextSecondary,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center
             )
 
-            // Auth Card
             SleekCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 28.dp,
@@ -107,6 +118,7 @@ fun AuthScreen(
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+
                     if (isRegisterMode) {
                         OutlinedTextField(
                             value = name,
@@ -126,11 +138,16 @@ fun AuthScreen(
 
                     OutlinedTextField(
                         value = email,
-                        onValueChange = { email = it },
+                        onValueChange = {
+                            email = it
+                            errorMessage = null
+                        },
                         label = { Text("Email Address") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email
+                        ),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = BrandPrimary,
                             unfocusedBorderColor = DarkBorder,
@@ -143,15 +160,30 @@ fun AuthScreen(
                     if (!isForgotPasswordMode) {
                         OutlinedTextField(
                             value = password,
-                            onValueChange = { password = it },
+                            onValueChange = {
+                                password = it
+                                errorMessage = null
+                            },
                             label = { Text("Password") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                            visualTransformation =
+                                if (showPassword)
+                                    VisualTransformation.None
+                                else
+                                    PasswordVisualTransformation(),
                             trailingIcon = {
-                                IconButton(onClick = { showPassword = !showPassword }) {
+                                IconButton(
+                                    onClick = {
+                                        showPassword = !showPassword
+                                    }
+                                ) {
                                     Icon(
-                                        imageVector = if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        imageVector =
+                                            if (showPassword)
+                                                Icons.Default.VisibilityOff
+                                            else
+                                                Icons.Default.Visibility,
                                         contentDescription = "Toggle password",
                                         tint = TextMuted
                                     )
@@ -185,82 +217,56 @@ fun AuthScreen(
                                 color = BrandPrimary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
-                                modifier = Modifier.clickable { isForgotPasswordMode = true }
+                                modifier = Modifier.clickable {
+                                    isForgotPasswordMode = true
+                                    errorMessage = null
+                                }
                             )
                         }
                     }
 
-                    // Main CTA Button
                     SleekButton(
-                        text = if (isForgotPasswordMode) "Send Reset Link"
-                        else if (isRegisterMode) "Create Account"
-                        else "Sign In",
+                        text = if (isForgotPasswordMode)
+                            "Send Reset Link"
+                        else if (isRegisterMode)
+                            "Create Account"
+                        else
+                            "Sign In",
                         onClick = {
-                            if (isForgotPasswordMode) {
-                                viewModel.showMessage("Reset link sent to $email 📧")
-                                isForgotPasswordMode = false
-                            } else if (isRegisterMode) {
-                                val success = viewModel.authRepository.register(name, email, password)
-                                if (success) viewModel.navigateTo("dashboard")
-                                else errorMessage = "Please check your input details"
-                            } else {
-                                val success = viewModel.authRepository.login(email, password)
-                                if (success) viewModel.navigateTo("dashboard")
-                                else errorMessage = "Invalid credentials"
-                            }
+                            errorMessage = "Email authentication setup is in progress."
                         }
                     )
-
-                    // Google OAuth Button
-                    if (!isForgotPasswordMode) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(Color.White.copy(alpha = 0.05f))
-                                .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(20.dp))
-                                .clickable {
-                                    viewModel.authRepository.loginWithGoogle()
-                                    viewModel.navigateTo("dashboard")
-                                    viewModel.showMessage("Signed in with Google ✅")
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text("G", color = BrandAccent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                                Text("Continue with Google", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
                 }
             }
 
-            // Mode Toggle
+            // Login / Register toggle
             Row(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (isForgotPasswordMode) "Remember your password?"
-                    else if (isRegisterMode) "Already have an account?"
-                    else "Don't have an account?",
+                    text = if (isForgotPasswordMode)
+                        "Remember your password?"
+                    else if (isRegisterMode)
+                        "Already have an account?"
+                    else
+                        "Don't have an account?",
                     color = TextMuted,
                     fontSize = 13.sp
                 )
+
                 Text(
-                    text = if (isForgotPasswordMode) "Sign In"
-                    else if (isRegisterMode) "Sign In"
-                    else "Sign Up",
+                    text = if (isForgotPasswordMode || isRegisterMode)
+                        "Sign In"
+                    else
+                        "Sign Up",
                     color = BrandPrimary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable {
                         isForgotPasswordMode = false
                         isRegisterMode = !isRegisterMode
+                        errorMessage = null
                     }
                 )
             }
