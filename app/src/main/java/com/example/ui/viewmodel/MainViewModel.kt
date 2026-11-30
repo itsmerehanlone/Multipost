@@ -1,3 +1,4 @@
+
 package com.example.ui.viewmodel
 
 import android.app.Application
@@ -27,11 +28,13 @@ import kotlinx.coroutines.launch
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val db = AppDatabase.getDatabase(application)
+
     val repository = MultiPostRepository(db)
+
     val authRepository = AuthRepository()
 
     // Navigation & UI State
-    private val _currentRoute = MutableStateFlow("dashboard")
+    private val _currentRoute = MutableStateFlow("auth")
     val currentRoute: StateFlow<String> = _currentRoute.asStateFlow()
 
     private val _userMessage = MutableStateFlow<String?>(null)
@@ -49,40 +52,120 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _userMessage.value = null
     }
 
-    // Auth State
+    // ==========================================
+    // AUTHENTICATION
+    // ==========================================
+
     val authState: StateFlow<AuthState> = authRepository.authState
 
-    // Core Data Flows from Repository
-    val allPosts: StateFlow<List<PostEntity>> = repository.allPosts
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    fun signIn(email: String, password: String) {
+        viewModelScope.launch {
+            val result = authRepository.login(email, password)
 
-    val allAccounts: StateFlow<List<SocialAccountEntity>> = repository.allAccounts
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+            showMessage(result.message)
 
-    val allTemplates: StateFlow<List<TemplateEntity>> = repository.allTemplates
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+            if (result.success &&
+                authState.value is AuthState.Authenticated
+            ) {
+                navigateTo("dashboard")
+            }
+        }
+    }
 
-    val allHashtagGroups: StateFlow<List<HashtagGroupEntity>> = repository.allHashtagGroups
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    fun signUp(name: String, email: String, password: String) {
+        viewModelScope.launch {
+            val result = authRepository.register(
+                name,
+                email,
+                password
+            )
 
-    val allMedia: StateFlow<List<MediaEntity>> = repository.allMedia
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+            showMessage(result.message)
 
-    val notifications: StateFlow<List<NotificationEntity>> = repository.allNotifications
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+            if (result.success &&
+                authState.value is AuthState.Authenticated
+            ) {
+                navigateTo("dashboard")
+            }
+        }
+    }
 
-    val unreadNotificationsCount: StateFlow<Int> = repository.unreadNotificationsCount
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    fun signOut() {
+        authRepository.logout()
+        navigateTo("auth")
+    }
 
-    val activityLogs = repository.recentActivityLogs
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    // ==========================================
+    // CORE DATA FLOWS
+    // ==========================================
 
-    val analytics: StateFlow<OverallAnalytics?> = repository.getOverallAnalytics()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val allPosts: StateFlow<List<PostEntity>> =
+        repository.allPosts.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            emptyList()
+        )
+
+    val allAccounts: StateFlow<List<SocialAccountEntity>> =
+        repository.allAccounts.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            emptyList()
+        )
+
+    val allTemplates: StateFlow<List<TemplateEntity>> =
+        repository.allTemplates.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            emptyList()
+        )
+
+    val allHashtagGroups: StateFlow<List<HashtagGroupEntity>> =
+        repository.allHashtagGroups.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            emptyList()
+        )
+
+    val allMedia: StateFlow<List<MediaEntity>> =
+        repository.allMedia.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            emptyList()
+        )
+
+    val notifications: StateFlow<List<NotificationEntity>> =
+        repository.allNotifications.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            emptyList()
+        )
+
+    val unreadNotificationsCount: StateFlow<Int> =
+        repository.unreadNotificationsCount.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            0
+        )
+
+    val activityLogs =
+        repository.recentActivityLogs.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            emptyList()
+        )
+
+    val analytics: StateFlow<OverallAnalytics?> =
+        repository.getOverallAnalytics().stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            null
+        )
 
     // ==========================================
     // CONTENT CREATOR STATE
     // ==========================================
+
     var editingPostId = MutableStateFlow<Long?>(null)
     var creatorTitle = MutableStateFlow("")
     var creatorCaption = MutableStateFlow("")
@@ -90,49 +173,65 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var creatorMentions = MutableStateFlow<List<String>>(emptyList())
     var creatorFirstComment = MutableStateFlow("")
     var creatorLocation = MutableStateFlow("")
-    var selectedPlatforms = MutableStateFlow<List<SocialPlatform>>(
-        listOf(SocialPlatform.INSTAGRAM, SocialPlatform.X_TWITTER, SocialPlatform.LINKEDIN)
+
+    var selectedPlatforms = MutableStateFlow(
+        listOf(
+            SocialPlatform.INSTAGRAM,
+            SocialPlatform.X_TWITTER,
+            SocialPlatform.LINKEDIN
+        )
     )
+
     var attachedMediaUris = MutableStateFlow<List<String>>(emptyList())
     var creatorMediaType = MutableStateFlow("IMAGE")
 
-    // Platform-Specific Customizations map
-    val platformVersions = MutableStateFlow<Map<SocialPlatform, PostVersionEntity>>(emptyMap())
+    val platformVersions =
+        MutableStateFlow<Map<SocialPlatform, PostVersionEntity>>(emptyMap())
 
-    // Active Preview Platform
-    val activePreviewPlatform = MutableStateFlow(SocialPlatform.INSTAGRAM)
+    val activePreviewPlatform =
+        MutableStateFlow(SocialPlatform.INSTAGRAM)
 
-    // AI Generation in progress
     val isAiGenerating = MutableStateFlow(false)
 
     fun togglePlatformSelection(platform: SocialPlatform) {
         val current = selectedPlatforms.value.toMutableList()
+
         if (current.contains(platform)) {
-            if (current.size > 1) current.remove(platform)
-            else showMessage("Keep at least one platform selected")
+            if (current.size > 1) {
+                current.remove(platform)
+            } else {
+                showMessage("Keep at least one platform selected")
+            }
         } else {
             current.add(platform)
         }
+
         selectedPlatforms.value = current
 
-        if (!current.contains(activePreviewPlatform.value) && current.isNotEmpty()) {
+        if (!current.contains(activePreviewPlatform.value) &&
+            current.isNotEmpty()
+        ) {
             activePreviewPlatform.value = current.first()
         }
     }
 
     fun addHashtagsToCreator(tags: List<String>) {
         val current = creatorHashtags.value.toMutableList()
+
         tags.forEach { tag ->
             val clean = tag.replace("#", "").trim()
+
             if (clean.isNotEmpty() && !current.contains(clean)) {
                 current.add(clean)
             }
         }
+
         creatorHashtags.value = current
     }
 
     fun removeHashtag(tag: String) {
-        creatorHashtags.value = creatorHashtags.value.filter { it != tag }
+        creatorHashtags.value =
+            creatorHashtags.value.filter { it != tag }
     }
 
     fun addMediaUri(uri: String, type: String = "IMAGE") {
@@ -144,6 +243,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun removeMediaUri(index: Int) {
         val current = attachedMediaUris.value.toMutableList()
+
         if (index in current.indices) {
             current.removeAt(index)
             attachedMediaUris.value = current
@@ -158,7 +258,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         creatorMentions.value = emptyList()
         creatorFirstComment.value = ""
         creatorLocation.value = ""
-        selectedPlatforms.value = listOf(SocialPlatform.INSTAGRAM, SocialPlatform.X_TWITTER, SocialPlatform.LINKEDIN)
+
+        selectedPlatforms.value = listOf(
+            SocialPlatform.INSTAGRAM,
+            SocialPlatform.X_TWITTER,
+            SocialPlatform.LINKEDIN
+        )
+
         attachedMediaUris.value = emptyList()
         creatorMediaType.value = "IMAGE"
         platformVersions.value = emptyMap()
@@ -179,11 +285,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             creatorMediaType.value = post.mediaType
 
             val versions = repository.getVersionsForPost(post.id).first()
-            val vMap = versions.associateBy { it.platform }
-            platformVersions.value = vMap
+            platformVersions.value = versions.associateBy { it.platform }
+
             if (post.selectedPlatforms.isNotEmpty()) {
                 activePreviewPlatform.value = post.selectedPlatforms.first()
             }
+
             navigateTo("creator")
         }
     }
@@ -193,12 +300,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         creatorHashtags.value = template.hashtagsTemplate
         creatorFirstComment.value = template.firstCommentTemplate
         selectedPlatforms.value = template.platforms
+
         if (template.platforms.isNotEmpty()) {
             activePreviewPlatform.value = template.platforms.first()
         }
+
         viewModelScope.launch {
             repository.incrementTemplateUsage(template.id)
         }
+
         navigateTo("creator")
         showMessage("Applied template: ${template.title}")
     }
@@ -213,6 +323,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         customFirstComment: String = ""
     ) {
         val currentMap = platformVersions.value.toMutableMap()
+
         currentMap[platform] = PostVersionEntity(
             postId = editingPostId.value ?: 0L,
             platform = platform,
@@ -224,68 +335,115 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             customFirstComment = customFirstComment,
             isCustomized = true
         )
+
         platformVersions.value = currentMap
     }
+
+    // ==========================================
+    // AI FEATURES
+    // ==========================================
 
     fun runSmartAdaptation() {
         if (creatorCaption.value.isBlank()) {
             showMessage("Please write a base caption first")
             return
         }
+
         viewModelScope.launch {
             isAiGenerating.value = true
-            val adapted = repository.adaptContentForPlatforms(
-                baseCaption = creatorCaption.value,
-                baseHashtags = creatorHashtags.value,
-                platforms = selectedPlatforms.value
-            )
-            platformVersions.value = adapted.associateBy { it.platform }
-            isAiGenerating.value = false
-            showMessage("Smart adapted for ${selectedPlatforms.value.size} platforms! ⚡")
+
+            try {
+                val adapted = repository.adaptContentForPlatforms(
+                    baseCaption = creatorCaption.value,
+                    baseHashtags = creatorHashtags.value,
+                    platforms = selectedPlatforms.value
+                )
+
+                platformVersions.value =
+                    adapted.associateBy { it.platform }
+
+                showMessage(
+                    "Smart adapted for ${selectedPlatforms.value.size} platforms! ⚡"
+                )
+            } finally {
+                isAiGenerating.value = false
+            }
         }
     }
 
     fun runAiCaptionGeneration(topic: String, tone: String) {
         if (topic.isBlank()) return
+
         viewModelScope.launch {
             isAiGenerating.value = true
-            val caption = GeminiContentService.generateCaption(topic, tone, activePreviewPlatform.value)
-            creatorCaption.value = caption
-            val tags = GeminiContentService.generateHashtags(topic)
-            creatorHashtags.value = tags
-            isAiGenerating.value = false
-            showMessage("AI generated caption and tags! ✨")
+
+            try {
+                val caption = GeminiContentService.generateCaption(
+                    topic,
+                    tone,
+                    activePreviewPlatform.value
+                )
+
+                creatorCaption.value = caption
+
+                val tags = GeminiContentService.generateHashtags(topic)
+                creatorHashtags.value = tags
+
+                showMessage("AI generated caption and tags! ✨")
+            } finally {
+                isAiGenerating.value = false
+            }
         }
     }
 
     fun runAiShortenCaption() {
         if (creatorCaption.value.isBlank()) return
+
         viewModelScope.launch {
             isAiGenerating.value = true
-            val shortened = GeminiContentService.shortenForX(creatorCaption.value)
-            creatorCaption.value = shortened
-            isAiGenerating.value = false
-            showMessage("Shortened for optimal engagement! ✂️")
+
+            try {
+                val shortened =
+                    GeminiContentService.shortenForX(creatorCaption.value)
+
+                creatorCaption.value = shortened
+                showMessage("Shortened for optimal engagement! ✂️")
+            } finally {
+                isAiGenerating.value = false
+            }
         }
     }
 
     fun runAiSuggestHashtags() {
-        val seed = (creatorCaption.value + " " + creatorTitle.value).trim()
+        val seed =
+            (creatorCaption.value + " " + creatorTitle.value).trim()
+
         if (seed.isBlank()) return
+
         viewModelScope.launch {
             isAiGenerating.value = true
-            val tags = GeminiContentService.generateHashtags(seed)
-            addHashtagsToCreator(tags)
-            isAiGenerating.value = false
-            showMessage("Added ${tags.size} trending hashtags! 🏷️")
+
+            try {
+                val tags = GeminiContentService.generateHashtags(seed)
+                addHashtagsToCreator(tags)
+                showMessage("Added ${tags.size} trending hashtags! 🏷️")
+            } finally {
+                isAiGenerating.value = false
+            }
         }
     }
+
+    // ==========================================
+    // POST MANAGEMENT
+    // ==========================================
 
     fun saveDraft() {
         viewModelScope.launch {
             val post = PostEntity(
                 id = editingPostId.value ?: 0L,
-                title = creatorTitle.value.ifEmpty { "Draft: ${creatorCaption.value.take(25)}..." },
+                title = creatorTitle.value.ifEmpty {
+                    "Draft: ${creatorCaption.value.take(25)}..."
+                },
                 baseCaption = creatorCaption.value,
                 baseHashtags = creatorHashtags.value,
                 mentions = creatorMentions.value,
@@ -296,6 +454,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 mediaType = creatorMediaType.value,
                 status = PostStatus.DRAFT
             )
+
             val versionsList = selectedPlatforms.value.map { platform ->
                 platformVersions.value[platform] ?: PostVersionEntity(
                     postId = post.id,
@@ -306,6 +465,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     isCustomized = false
                 )
             }
+
             val id = repository.savePostWithVersions(post, versionsList)
             editingPostId.value = id
             showMessage("Saved as Draft ✅")
@@ -316,7 +476,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val post = PostEntity(
                 id = editingPostId.value ?: 0L,
-                title = creatorTitle.value.ifEmpty { "Post: ${creatorCaption.value.take(25)}..." },
+                title = creatorTitle.value.ifEmpty {
+                    "Post: ${creatorCaption.value.take(25)}..."
+                },
                 baseCaption = creatorCaption.value,
                 baseHashtags = creatorHashtags.value,
                 mentions = creatorMentions.value,
@@ -329,6 +491,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 scheduledAt = timestamp,
                 timeZone = timeZone
             )
+
             val versionsList = selectedPlatforms.value.map { platform ->
                 platformVersions.value[platform] ?: PostVersionEntity(
                     postId = post.id,
@@ -339,10 +502,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     isCustomized = false
                 )
             }
+
             repository.savePostWithVersions(post, versionsList)
             resetCreator()
             navigateTo("calendar")
-            showMessage("Scheduled across ${post.selectedPlatforms.size} platforms! ⏰")
+
+            showMessage(
+                "Scheduled across ${post.selectedPlatforms.size} platforms! ⏰"
+            )
         }
     }
 
@@ -351,10 +518,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             showMessage("Please write content before publishing")
             return
         }
+
         viewModelScope.launch {
             val post = PostEntity(
                 id = editingPostId.value ?: 0L,
-                title = creatorTitle.value.ifEmpty { "Post: ${creatorCaption.value.take(25)}..." },
+                title = creatorTitle.value.ifEmpty {
+                    "Post: ${creatorCaption.value.take(25)}..."
+                },
                 baseCaption = creatorCaption.value,
                 baseHashtags = creatorHashtags.value,
                 mentions = creatorMentions.value,
@@ -365,6 +535,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 mediaType = creatorMediaType.value,
                 status = PostStatus.READY
             )
+
             val versionsList = selectedPlatforms.value.map { platform ->
                 platformVersions.value[platform] ?: PostVersionEntity(
                     postId = post.id,
@@ -375,20 +546,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     isCustomized = false
                 )
             }
-            val postId = repository.savePostWithVersions(post, versionsList)
-            showMessage("Broadcasting to ${selectedPlatforms.value.size} platforms... 🚀")
+
+            val postId =
+                repository.savePostWithVersions(post, versionsList)
+
+            showMessage(
+                "Broadcasting to ${selectedPlatforms.value.size} platforms..."
+            )
+
             repository.publishPostNow(postId)
             resetCreator()
             navigateTo("dashboard")
-            showMessage("Broadcast complete! Live on all platforms 🎉")
+            showMessage("Broadcast complete! 🎉")
         }
     }
 
-    // Post Actions
     fun duplicatePost(postId: Long) {
         viewModelScope.launch {
             val newId = repository.duplicatePost(postId)
-            if (newId > 0) showMessage("Duplicated to drafts! 📋")
+            if (newId > 0) {
+                showMessage("Duplicated to drafts! 📋")
+            }
         }
     }
 
@@ -402,28 +580,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun publishExistingPost(postId: Long) {
         viewModelScope.launch {
             repository.publishPostNow(postId)
-            showMessage("Post published live! 🚀")
+            showMessage("Post publishing requested.")
         }
     }
 
-    fun rescheduleExistingPost(postId: Long, timestamp: Long, timeZone: String) {
+    fun rescheduleExistingPost(
+        postId: Long,
+        timestamp: Long,
+        timeZone: String
+    ) {
         viewModelScope.launch {
             repository.reschedulePost(postId, timestamp, timeZone)
             showMessage("Rescheduled post! ⏰")
         }
     }
 
-    // Platform Connections
-    fun togglePlatformConnection(accountId: String, currentConnected: Boolean) {
+    // ==========================================
+    // PLATFORM CONNECTIONS
+    // ==========================================
+
+    fun togglePlatformConnection(
+        accountId: String,
+        currentConnected: Boolean
+    ) {
         viewModelScope.launch {
             repository.setAccountConnected(accountId, !currentConnected)
-            showMessage(if (!currentConnected) "Platform connected securely! 🔗" else "Disconnected")
+
+            showMessage(
+                if (!currentConnected)
+                    "Platform connected securely! 🔗"
+                else
+                    "Disconnected"
+            )
         }
     }
 
-    // Notifications
+    // ==========================================
+    // NOTIFICATIONS
+    // ==========================================
+
     fun markNotificationRead(id: Long) {
-        viewModelScope.launch { repository.markNotificationAsRead(id) }
+        viewModelScope.launch {
+            repository.markNotificationAsRead(id)
+        }
     }
 
     fun markAllNotificationsRead() {
