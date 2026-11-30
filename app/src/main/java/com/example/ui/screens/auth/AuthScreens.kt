@@ -1,4 +1,3 @@
-
 package com.example.ui.screens.auth
 
 import androidx.compose.foundation.background
@@ -8,7 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -95,12 +95,11 @@ fun AuthScreen(
             )
 
             Text(
-                text = if (isForgotPasswordMode)
-                    "Reset your password"
-                else if (isRegisterMode)
-                    "Create your creator account"
-                else
-                    "Sign in to manage all your platforms",
+                text = when {
+                    isForgotPasswordMode -> "Reset your password"
+                    isRegisterMode -> "Create your creator account"
+                    else -> "Sign in to manage all your platforms"
+                },
                 color = TextSecondary,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center
@@ -122,7 +121,10 @@ fun AuthScreen(
                     if (isRegisterMode) {
                         OutlinedTextField(
                             value = name,
-                            onValueChange = { name = it },
+                            onValueChange = {
+                                name = it
+                                errorMessage = null
+                            },
                             label = { Text("Full Name") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
@@ -168,10 +170,11 @@ fun AuthScreen(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             visualTransformation =
-                                if (showPassword)
+                                if (showPassword) {
                                     VisualTransformation.None
-                                else
-                                    PasswordVisualTransformation(),
+                                } else {
+                                    PasswordVisualTransformation()
+                                },
                             trailingIcon = {
                                 IconButton(
                                     onClick = {
@@ -180,10 +183,11 @@ fun AuthScreen(
                                 ) {
                                     Icon(
                                         imageVector =
-                                            if (showPassword)
+                                            if (showPassword) {
                                                 Icons.Default.VisibilityOff
-                                            else
-                                                Icons.Default.Visibility,
+                                            } else {
+                                                Icons.Default.Visibility
+                                            },
                                         contentDescription = "Toggle password",
                                         tint = TextMuted
                                     )
@@ -226,14 +230,53 @@ fun AuthScreen(
                     }
 
                     SleekButton(
-                        text = if (isForgotPasswordMode)
-                            "Send Reset Link"
-                        else if (isRegisterMode)
-                            "Create Account"
-                        else
-                            "Sign In",
+                        text = when {
+                            isForgotPasswordMode -> "Send Reset Link"
+                            isRegisterMode -> "Create Account"
+                            else -> "Sign In"
+                        },
                         onClick = {
-                            errorMessage = "Email authentication setup is in progress."
+
+                            val cleanEmail = email.trim()
+
+                            when {
+                                cleanEmail.isBlank() ||
+                                    !cleanEmail.contains("@") ||
+                                    !cleanEmail.substringAfter("@").contains(".") -> {
+                                    errorMessage = "Please enter a valid email address."
+                                }
+
+                                isForgotPasswordMode -> {
+                                    errorMessage =
+                                        "Password reset is not connected yet."
+                                }
+
+                                isRegisterMode && name.isBlank() -> {
+                                    errorMessage = "Please enter your full name."
+                                }
+
+                                password.length < 6 -> {
+                                    errorMessage =
+                                        "Password must contain at least 6 characters."
+                                }
+
+                                isRegisterMode -> {
+                                    errorMessage = null
+                                    viewModel.signUp(
+                                        name.trim(),
+                                        cleanEmail,
+                                        password
+                                    )
+                                }
+
+                                else -> {
+                                    errorMessage = null
+                                    viewModel.signIn(
+                                        cleanEmail,
+                                        password
+                                    )
+                                }
+                            }
                         }
                     )
                 }
@@ -245,27 +288,29 @@ fun AuthScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (isForgotPasswordMode)
-                        "Remember your password?"
-                    else if (isRegisterMode)
-                        "Already have an account?"
-                    else
-                        "Don't have an account?",
+                    text = when {
+                        isForgotPasswordMode -> "Remember your password?"
+                        isRegisterMode -> "Already have an account?"
+                        else -> "Don't have an account?"
+                    },
                     color = TextMuted,
                     fontSize = 13.sp
                 )
 
                 Text(
-                    text = if (isForgotPasswordMode || isRegisterMode)
+                    text = if (isRegisterMode || isForgotPasswordMode) {
                         "Sign In"
-                    else
-                        "Sign Up",
+                    } else {
+                        "Sign Up"
+                    },
                     color = BrandPrimary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable {
                         isForgotPasswordMode = false
-                        isRegisterMode = !isRegisterMode
+                        isRegisterMode = false.takeIf {
+                            isRegisterMode || isForgotPasswordMode
+                        } ?: true
                         errorMessage = null
                     }
                 )
